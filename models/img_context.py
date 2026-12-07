@@ -32,8 +32,7 @@ class ImgContext:
 
 @dataclass
 class RefContext(ImgContext):
-    # path to save file
-    file_path: str | None = None
+    pass
 
 
 @dataclass
