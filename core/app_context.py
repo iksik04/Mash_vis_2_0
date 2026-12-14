@@ -144,7 +144,7 @@ class AppContext(QObject):
 
     @property
     def can_load_multi_roi(self) -> bool:
-        return self.is_setup and not self.is_editing and self.REFC
+        return self.is_setup and not self.is_editing
 
     @property
     def can_edit_multi_roi(self) -> bool:
@@ -344,6 +344,29 @@ class AppContext(QObject):
         self._set_ref_context_internal(ref_context, ref_context_path)
         self._set_multi_roi_internal(multi_roi, multi_roi_path)
         self._set_val_protocol_internal(val_protocol, val_protocol_path)
+
+    def load_multi_roi_bundle(
+        self,
+        ref_context: RefContext,
+        multi_roi: MultiROI,
+        ref_context_path: str | None = None,
+        multi_roi_path: str | None = None,
+    ) -> None:
+        """
+        Atomically load MultiROI together with its linked RefContext (in SETUP mode).
+        Cascadingly clears ValProtocol and ValResult.
+        """
+        self._ensure_setup_for_mutation("MultiROI bundle")
+        if not isinstance(ref_context, RefContext):
+            raise TypeError("Expected RefContext")
+        if not isinstance(multi_roi, MultiROI):
+            raise TypeError("Expected MultiROI")
+
+        self._clear_val_result()
+        self._clear_val_protocol()
+        self._set_ref_context_internal(ref_context, ref_context_path)
+        self._set_multi_roi_internal(multi_roi, multi_roi_path)
+
 
     def reset_all(self) -> None:
         """Reset all states into SETUP (F, F, F, F) and EditTarget.NONE."""
