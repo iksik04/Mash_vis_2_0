@@ -52,3 +52,4 @@ def extract_build_context_objects(bgr_img, bin_threshold, min_ext_contour_length
     ext_contour = max(filtered_contours, key=lambda c: cv2.arcLength(c, True))
     center = cv2.minAreaRect(ext_contour)[0]
     return bin_img, ext_contour, center
+

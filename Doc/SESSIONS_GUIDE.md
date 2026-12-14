@@ -83,15 +83,55 @@
 
 ---
 
-## 4. `ValProtocolSession` (Настройка рецепта валидации — в разработке)
+## 4. `ValProtocolSession` (Настройка рецепта валидации)
 
 ### 4.1. Назначение и архитектура
-`ValProtocolSession` отвечает за создание и редактирование `ValProtocol` (`EditTarget.VAL_PROTOCOL`). Сессия требует наличия `RefContext` и опционально принимает `MultiROI` (если `ROIS == True`).
+`ValProtocolSession` отвечает за создание и редактирование `ValProtocol` (`EditTarget.VAL_PROTOCOL`). Сессия требует валидного `RefContext` с вычисленным центром и опционально принимает `MultiROI` (если `ROIS == True`).
 
-Внутри сессии объединяются три уровня настройки:
-1. **Предобработка всего изображения:** настройка цепочки фильтров/преобразований над `RefContext.bgr_img` с предпросмотром обработанного кадра.
-2. **Глобальные пороги валидации:** настройка допусков совпадения внешнего контура детали и контуров внутри ROI.
-3. **Индивидуальные правила для каждой ROI (если передан `MultiROI`):**
-   * Использует машину подсостояний (`GLOBAL` / `CONTOUR` / `OCR`) для каждой зоны из `MultiROI`.
-   * Вырезает патч зоны из **предобработанного** эталонного кадра, позволяет подобрать пороги бинаризации и зафиксировать либо эталонный контур (`CONTOUR`), либо ожидаемую строку (`OCR`) с помощью локальных кнопок `Confirm` / `Cancel`.
-   * Если `MultiROI` не задан (`ROIS == False`), раздел настройки правил ROI пропускается, и протокол валидирует только внешний контур детали.
+Внутри сессии действует машина подсостояний `ProtocolSubMode`:
+1. **`ProtocolSubMode.GLOBAL`** (общий вид протокола):
+   * Управление конвейером предобработки всего изображения (`preprocess_steps`) с живым пересчётом превью `global_preprocessed_img`.
+   * Настройка глобального порога совпадения внешнего контура (`ext_contour_match_threshold`).
+   * Выбор конкретной зоны из `MultiROI` (`select_roi`) для перехода к настройке её правила (`ROIValRule`), если `has_rois == True`.
+2. **`ProtocolSubMode.CONTOUR`** (настройка проверки по контуру для выбранной ROI):
+   * Вырезает выровненный патч из **глобально предобработанного** эталонного кадра (`_preprocessed_full_img`).
+   * Позволяет настроить индивидуальный конвейер локальной предобработки патча (`submode_steps`), порог бинаризации (`cont_bin_threshold`), минимальную длину контура (`min_roi_contour_len`) и индивидуальный порог совпадения контура (`contour_match_threshold`).
+   * Формирует превью предобработанного патча (`submode_preprocessed_patch`), бинарного патча (`submode_bin_patch`) и найденного контура (`submode_contour`).
+3. **`ProtocolSubMode.OCR`** (настройка распознавания символов для выбранной ROI):
+   * Вырезает патч из глобально предобработанного эталонного кадра, позволяет настроить локальную предобработку (`submode_steps`), порог бинаризации (`ocr_bin_threshold`) и ожидаемую эталонную строку (`OCR_expected_str`).
+
+### 4.2. Инварианты и правила сброса
+* **Синхронизация с `MultiROI`:** при старте сессии словарь `roi_rules` строго приводится в соответствие с ключами `multi_roi.rois` (для новых зон создаётся пустое правило `ROIValRule(val_mode=ROIValMode.NONE)`).
+* **Сброс при изменении глобальной предобработки:** любое добавление, удаление, перемещение или изменение параметров шага в глобальном конвейере `preprocess_steps` автоматически сбрасывает `val_mode` в `ROIValMode.NONE` для всех ROI, так как изменяется исходное изображение для вырезания патчей.
+* **Локальные `Confirm` и `Cancel` в подрежимах:**
+  * `confirm_contour_edit()` / `confirm_ocr_edit()` фиксируют локальный конвейер предобработки, пороги и эталонные данные в `roi_rules[selected_roi_name]`, выставляя соответствующий `ROIValMode`, и возвращают сессию в `GLOBAL`.
+  * `cancel_submode_edit()` сбрасывает правило выбранной ROI в `ROIValRule(val_mode=ROIValMode.NONE)` и возвращает сессию в `GLOBAL`.
+* **Критерий готовности всей сессии (`is_valid`):**
+  1. Активен режим `ProtocolSubMode.GLOBAL`.
+  2. Задан глобальный порог внешнего контура (`ext_contour_match_threshold is not None`).
+  3. Если `MultiROI` присутствует (`has_rois == True`), для **каждой** зоны в `multi_roi.rois` задано правило с `val_mode != ROIValMode.NONE`.
+
+### 4.3. Жизненный цикл `ValProtocolSession`
+1. **Инициализация (кнопка `Edit` при `EditTarget.VAL_PROTOCOL`, требует `REFC == True`):**
+   * Создаётся `ValProtocolSession(ref_context, multi_roi=app.multi_roi, val_protocol=app.val_protocol, ...)`, клонируя существующий протокол или инициализируя новый с дефолтными порогами.
+2. **Работа в `GLOBAL` и подрежимах:**
+   * Пока активен подрежим `CONTOUR` или `OCR`, все операции уровня `GLOBAL` и финальный `to_val_protocol()` заблокированы (`RuntimeError`).
+3. **Завершение:**
+   * *Глобальный `Confirm` (при `is_valid == True`):* контроллер вызывает `session.to_val_protocol()`, переводит `EditTarget.NONE`, фиксирует объект через `app_context.set_val_protocol(prot, path=None)` и уничтожает сессию.
+   * *Глобальный `Cancel`:* контроллер уничтожает сессию и возвращает `EditTarget.NONE`, сохраняя прежний `ValProtocol` в `AppContext`.
+
+### 4.4. Публичный API `ValProtocolSession`
+
+| Группа | Метод / Свойство | Описание |
+| :--- | :--- | :--- |
+| **Состояние** | `sub_mode`, `is_global_mode`, `is_contour_mode`, `is_ocr_mode` | Текущий подрежим редактирования протокола. |
+| **Состояние** | `has_rois`, `selected_roi_name`, `selected_rule`, `has_roi_selection` | Доступ к выбранной ROI и её правилу в режиме `GLOBAL`. |
+| **Гарды** | `can_confirm_submode`, `is_valid` | Проверки готовности локального подрежима и всего протокола. |
+| **Превью** | `global_preprocessed_img`, `submode_preprocessed_patch`, `submode_bin_patch`, `submode_contour` | Изображения и контуры для рендеринга превью в UI. |
+| **Глобальные** | `set_ext_contour_match_threshold(val)`, `select_roi(name)` | Настройка общего порога внешнего контура и выбор ROI. |
+| **Фильтры (Global)** | `add_global_step(...)`, `remove_global_step(idx)`, `move_global_step(from, to)`, `update_global_step(...)` | Управление глобальным конвейером предобработки (со сбросом `roi_rules`). |
+| **Фильтры (ROI)** | `add_submode_step(...)`, `remove_submode_step(idx)`, `move_submode_step(from, to)`, `update_submode_step(...)` | Управление локальным конвейером предобработки патча в `CONTOUR`/`OCR`. |
+| **Контур ROI** | `start_contour_edit()`, `update_contour_params(...)`, `confirm_contour_edit()` | Полный цикл настройки контура и индивидуального порога совпадения. |
+| **OCR ROI** | `start_ocr_edit()`, `update_ocr_params(...)`, `confirm_ocr_edit()` | Полный цикл настройки бинаризации и ожидаемой строки OCR. |
+| **Отмена подрежима** | `cancel_submode_edit()` | Сброс правила выбранной ROI в `NONE` и возврат в `GLOBAL`. |
+| **Коммит** | `to_val_protocol()` | Возврат независимой копии готового `ValProtocol`. |

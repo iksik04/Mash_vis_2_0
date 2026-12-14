@@ -20,7 +20,7 @@ class PreprocessFilterType(Enum):
 
 @dataclass
 class PreprocessStep:
-    """Single step in the full-frame preprocessing pipeline."""
+    """Single step in an image preprocessing pipeline."""
     filter_type: PreprocessFilterType
     params: dict[str, Any] = field(default_factory=dict)
     enabled: bool = True
@@ -33,9 +33,11 @@ class ROIValRule:
 
     # Local preprocessing pipeline applied to the extracted ROI patch
     preprocess_steps: list[PreprocessStep] = field(default_factory=list)
-    # Parameters and reference contour for CONTOUR mode
+
+    # Parameters, threshold, and reference contour for CONTOUR mode
     cont_bin_threshold: int | None = None
     min_roi_contour_len: int | None = None
+    contour_match_threshold: float | None = None
     main_contour: np.ndarray | None = None
 
     # Parameters and expected string for OCR mode
@@ -54,9 +56,8 @@ class ValProtocol:
     # Full-frame preprocessing pipeline (ordered list of filter steps)
     preprocess_steps: list[PreprocessStep] = field(default_factory=list)
 
-    # Global validation thresholds
+    # Global external contour validation threshold
     ext_contour_match_threshold: float | None = None
-    roi_ext_contour_match_threshold: float | None = None
 
     # Per-ROI validation rules mapped by ROI name: {roi_name: ROIValRule}
     roi_rules: dict[str, ROIValRule] = field(default_factory=dict)
