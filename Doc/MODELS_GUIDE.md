@@ -142,12 +142,17 @@
 
 ### 5.3. `ValProtocol` (Протокол валидации)
 * **Назначение:** полный конфигурационный рецепт проверки детали. Объединяет ссылки на файлы эталона и (опционально) разметки ROI, конвейер предобработки всего изображения, глобальные пороги совпадения контуров и индивидуальные правила проверки (`ROIValRule`) для каждой зоны из `MultiROI`.
-* **Поля:**
+* **Вспомогательные структуры:**
+  * `PreprocessStep`: шаг предобработки всего кадра (`filter_type: PreprocessFilterType`, `params: dict[str, Any]`, `enabled: bool`).
+  * `ROIValRule`: правило валидации для одной ROI (`val_mode: ROIValMode` — `NONE`, `CONTOUR` или `OCR`; пороги `cont_bin_threshold`, `min_roi_contour_len`, `ocr_bin_threshold`; эталонные данные `main_contour`, `OCR_expected_str`).
+* **Поля `ValProtocol`:**
   * `ref_context_path`: путь к файлу эталона (обязателен).
   * `multi_roi_path`: путь к файлу зон интереса (`None`, если проверка идёт без ROI).
-  * Конвейер предобработки всего изображения (список фильтров и их параметров).
-  * Глобальные пороги валидации (`ext_contour_match_threshold`, `roi_ext_contour_match_threshold`).
-  * Словарь правил валидации по именам ROI (`roi_rules`): режим проверки каждой зоны (`CONTOUR` или `OCR`), пороги бинаризации патча, эталонный контур патча или ожидаемая строка OCR.
+  * `preprocess_steps`: упорядоченный список шагов предобработки (`list[PreprocessStep]`).
+  * `ext_contour_match_threshold`, `roi_ext_contour_match_threshold`: глобальные пороги совпадения внешнего контура детали и контуров внутри ROI.
+  * `roi_rules`: словарь правил по именам ROI (`dict[str, ROIValRule]`).
+* **Методы `ValProtocol`:**
+  * `set_rule(roi_name, rule)` / `get_rule(roi_name)` / `remove_rule(roi_name)`: управление правилами валидации отдельных зон.
 * **Жизненный цикл:**
   1. *Создание / Редактирование:* по кнопке `Edit` (требует `REFC == True`; `ROIS` может отсутствовать) создаётся черновик в `ValProtocolSession`. Если `ROIS == False`, настраиваются только предобработка и порог внешнего контура; если `ROIS == True`, дополнительно настраиваются правила (`CONTOUR` / `OCR`) для каждой ROI.
   2. *Фиксация:* по `Confirm` сохраняется в памяти через `app_context.set_val_protocol(draft, path=None)` (`VPROT = True`).
