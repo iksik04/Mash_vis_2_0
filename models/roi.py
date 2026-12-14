@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 import cv2
 import numpy as np
-from .img_context import RefContext
+import constants as c
 from core.geometry import rot_matrix_deg, rect_corners
 
 @dataclass
@@ -23,7 +23,7 @@ class SingleROI:
     # validation params
     ocr_bin_threshold: int | None = None
     cont_bin_threshold: int | None = None
-    min_ext_cont_len: int | None = None
+    min_roi_contour_len: int | None = None
     # ...additional params possible
 
     """
@@ -103,7 +103,7 @@ class SingleROI:
 @dataclass
 class MultiROI:
     # core field: ref context
-    reference: RefContext
+    ref_context_path: str
 
     rois: dict = field(default_factory=dict)
 
