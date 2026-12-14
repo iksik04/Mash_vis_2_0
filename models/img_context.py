@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 import numpy as np
 
-from ..core.img_process import get_angle, extract_build_context_objects
-from ..core.geometry import normalize_angle_deg
+from core.img_process import get_angle, extract_build_context_objects
+from core.geometry import normalize_angle_deg
 
 @dataclass
 class ImgContext:
@@ -35,7 +35,7 @@ class RefContext(ImgContext):
     pass
 
 
-@dataclass
+@dataclass(kw_only=True)
 class CurContext(ImgContext):
     # reference context
     reference: RefContext

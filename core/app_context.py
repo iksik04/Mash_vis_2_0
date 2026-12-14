@@ -1,10 +1,10 @@
 from PySide6.QtCore import QObject, Signal
 from enum import Enum, auto
 
-from ..models.img_context import RefContext
-from ..models.roi import MultiROI
-from ..models.val_protocol import ValProtocol
-from ..models.val_result import ValResult
+from models.img_context import RefContext
+from models.roi import MultiROI
+from models.val_protocol import ValProtocol
+from models.val_result import ValResult
 
 class AppMode(Enum):
     SETUP = auto()
