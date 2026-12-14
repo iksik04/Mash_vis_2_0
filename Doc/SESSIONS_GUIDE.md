@@ -1,4 +1,4 @@
-# Руководство по сессиям редактирования (`RefContextSession` и `MultiROISession`)
+# Руководство по сессиям редактирования (`RefContextSession`, `MultiROISession`, `ValProtocolSession`)
 
 Документ описывает архитектуру сессий редактирования (черновиков), их внутренние состояния, жизненный цикл, публичный API и правила взаимодействия с моделями данных и `AppContext`.
 
@@ -9,7 +9,7 @@
 Сессии редактирования (`sessions/`) реализуют паттерн **изолированного черновика (Draft)**:
 * **Независимость от UI и рендеринга:** сессии являются чистыми Python-классами без зависимостей от PySide6 и модулей отрисовки.
 * **Защита `AppContext`:** пока пользователь подбирает параметры, двигает слайдеры или перемещает рамки ROI, все изменения происходят исключительно внутри сессии. Подтверждённые сущности в `AppContext` остаются нетронутыми до явного вызова финального `Confirm`.
-* **Копирование на входе и выходе:** при инициализации из существующей модели данные клонируются; при фиксации (`to_ref_context()`, `to_multi_roi()`) возвращается новая независимая копия объекта.
+* **Копирование на входе и выходе:** при инициализации из существующей модели данные клонируются; при фиксации (`to_*()`) возвращается новая независимая копия объекта.
 
 ---
 
@@ -49,53 +49,49 @@
 
 ---
 
-## 3. `MultiROISession` (Настройка набора зон интереса)
+## 3. `MultiROISession` (Геометрическое размещение зон интереса)
 
-### 3.1. Двухуровневая архитектура и подрежимы (`ROISubMode`)
-`MultiROISession` требует валидного `RefContext` с вычисленным `center` и управляет одновременно контейнером `MultiROI` и выбранной зоной `SingleROI`.
+### 3.1. Назначение и состояние
+`MultiROISession` требует валидного `RefContext` с вычисленным `center` и отвечает **исключительно за геометрическую разметку и состав зон** (`SingleROI`). Валидационные правила и пороги в этой сессии отсутствуют — они настраиваются позже в `ValProtocolSession`.
 
-Внутри сессии действует машина подсостояний `ROISubMode`:
-1. **`ROISubMode.GLOBAL`** (работа на общем кадре `RefContext.bgr_img`):
-   * Редактирование списка зон (`add_roi`, `copy_roi`, `delete_roi`, `select_roi`) и геометрии выбранной зоны (`update_geometry`).
-   * `has_selection == True`, когда сессия находится в `GLOBAL` и выбрана конкретная зона (`selected_roi is not None`).
-2. **`ROISubMode.CONTOUR`** (настройка контура внутри патча выбранной `SingleROI`):
-   * Извлекается выровненный патч (`submode_patch_bgr`), настраиваются `cont_bin_threshold` и `min_roi_contour_len`, вычисляются `submode_patch_bin` и `submode_contour`.
-3. **`ROISubMode.OCR`** (настройка распознавания текста внутри патча выбранной `SingleROI`):
-   * Извлекается патч (`submode_patch_bgr`), настраиваются порог бинаризации `ocr_bin_threshold` и эталонная строка `OCR_expected_str`, вычисляется `submode_patch_bin`.
+**Внутренние атрибуты и свойства:**
+* `ref_context` (`RefContext`): эталонный контекст (только для чтения).
+* `multi_roi` (`MultiROI`): редактируемый черновик контейнера зон.
+* `selected_name` (`str | None`), `selected_roi` (`SingleROI | None`): текущая выбранная зона.
+* `has_selection` (`bool`): `True`, если выбрана конкретная зона (разрешает операции `copy_roi`, `delete_roi`, `update_geometry`).
+* `is_valid` (`bool`): `True`, если в черновике размещена **хотя бы одна** `SingleROI` (`len(rois) > 0`).
 
-### 3.2. Правила валидации и инварианты `SingleROI`
-* **Взаимоисключающий режим проверки (`ROIValMode`):** каждая `SingleROI` может валидироваться либо по контуру (`ROIValMode.CONTOUR`), либо по тексту (`ROIValMode.OCR`), либо не иметь заданной проверки (`ROIValMode.NONE`).
-* **Сброс при изменении геометрии:** любое изменение `offset`, `width`, `height` или `rotation_angle` в `update_geometry()`, а также клонирование через `copy_roi()`, автоматически сбрасывают `val_mode` в `ROIValMode.NONE` и очищают `main_contour`.
-* **Отмена через подрежим:** вход в `CONTOUR`/`OCR` и нажатие локальной отмены (`cancel_submode_edit()`) сбрасывают `val_mode` выбранной ROI в `ROIValMode.NONE` и возвращают сессию в `GLOBAL`.
-* **Критерий готовности всей сессии (`is_valid`):**
-  1. Активен режим `ROISubMode.GLOBAL`.
-  2. В контейнере есть хотя бы одна `SingleROI` (`len(rois) >= 1`).
-  3. У всех `SingleROI` в контейнере `val_mode != ROIValMode.NONE`.
-
-### 3.3. Жизненный цикл `MultiROISession`
+### 3.2. Жизненный цикл `MultiROISession`
 1. **Инициализация (кнопка `Edit` при `EditTarget.MULTI_ROI`, требует `REFC == True`):**
    * Создаётся `MultiROISession(ref_context, multi_roi=app.multi_roi, ref_context_path=app.ref_context_path)`. Если `ROIS == True`, существующие зоны клонируются; иначе создаётся пустой `MultiROI`.
-2. **Работа в `GLOBAL`:**
-   * Добавление/копирование/удаление зон и изменение их координат мышью (`RoiEditor`) или вводом чисел.
-   * Пока активен подрежим `CONTOUR` или `OCR`, все операции уровня `GLOBAL` и финальный `to_multi_roi()` заблокированы (`RuntimeError`).
-3. **Настройка проверки для каждой ROI (`CONTOUR` или `OCR`):**
-   * Переход через `start_contour_edit()` или `start_ocr_edit()`.
-   * Подбор параметров (`update_contour_params` / `update_ocr_params`) до выполнения `can_confirm_submode == True`.
-   * Фиксация подрежима через `confirm_contour_edit()` или `confirm_ocr_edit()` (устанавливает соответствующий `ROIValMode` и возвращает в `GLOBAL`), либо сброс через `cancel_submode_edit()`.
-4. **Завершение:**
-   * *Глобальный `Confirm` (при `is_valid == True`):* контроллер вызывает `session.to_multi_roi()`, переводит `EditTarget.NONE`, фиксирует объект через `app_context.set_multi_roi(m_roi, path=None)` и уничтожает сессию.
-   * *Глобальный `Cancel`:* контроллер уничтожает сессию и возвращает `EditTarget.NONE`, сохраняя прежний `MultiROI` в `AppContext`.
+2. **Интерактивное размещение:**
+   * Добавление (`add_roi`), клонирование со смещением (`copy_roi`), удаление (`delete_roi`) и выбор (`select_roi`) зон.
+   * Изменение координат (`offset`, `width`, `height`, `rotation_angle`) через `update_geometry()` при перетаскивании в `RoiEditor` или при вводе чисел в форму.
+3. **Завершение:**
+   * *Подтверждение (`Confirm`, доступно при `is_valid == True`):* контроллер вызывает `session.to_multi_roi()`, переводит `EditTarget.NONE`, фиксирует объект через `app_context.set_multi_roi(m_roi, path=None)` и уничтожает сессию.
+   * *Отмена (`Cancel`):* контроллер уничтожает сессию и возвращает `EditTarget.NONE`, сохраняя прежний `MultiROI` в `AppContext`.
 
-### 3.4. Публичный API `MultiROISession`
+### 3.3. Публичный API `MultiROISession`
 
 | Группа | Метод / Свойство | Описание |
 | :--- | :--- | :--- |
-| **Состояние** | `sub_mode`, `is_global_mode`, `is_contour_mode`, `is_ocr_mode` | Текущий подрежим редактирования. |
-| **Состояние** | `selected_name`, `selected_roi`, `has_selection` | Информация об активной выделенной зоне в `GLOBAL`. |
-| **Гарды** | `can_confirm_submode`, `is_valid` | Проверки готовности локального подрежима и всей сессии. |
-| **Коллекция** | `select_roi(name)`, `add_roi(...)`, `copy_roi(...)`, `delete_roi(name)` | Управление набором `SingleROI` (только в `GLOBAL`). |
-| **Геометрия** | `update_geometry(name, offset, width, height, rotation_angle)` | Обновление координат ROI со сбросом `val_mode` в `NONE`. |
-| **Контур** | `start_contour_edit()`, `update_contour_params(...)`, `confirm_contour_edit()` | Полный цикл настройки валидации по контуру. |
-| **OCR** | `start_ocr_edit()`, `update_ocr_params(...)`, `confirm_ocr_edit()` | Полный цикл настройки валидации по символам. |
-| **Подрежим** | `cancel_submode_edit()`, `submode_patch_bgr`, `submode_patch_bin`, `submode_contour` | Отмена подрежима (сброс `val_mode`) и данные для превью патча. |
+| **Состояние** | `ref_context`, `multi_roi`, `selected_name`, `selected_roi` | Доступ к эталону, черновику контейнера и активной зоне. |
+| **Гарды** | `has_selection`, `is_valid` | Проверки наличия выделенной зоны и готовности набора (>= 1 ROI). |
+| **Коллекция** | `select_roi(name)`, `add_roi(...)`, `copy_roi(...)`, `delete_roi(name)` | Управление набором геометрических зон `SingleROI`. |
+| **Геометрия** | `update_geometry(name, offset, width, height, rotation_angle)` | Обновление координат, размеров и угла поворота зоны. |
 | **Коммит** | `to_multi_roi()` | Возврат независимой копии готового `MultiROI`. |
+
+---
+
+## 4. `ValProtocolSession` (Настройка рецепта валидации — в разработке)
+
+### 4.1. Назначение и архитектура
+`ValProtocolSession` отвечает за создание и редактирование `ValProtocol` (`EditTarget.VAL_PROTOCOL`). Сессия требует наличия `RefContext` и опционально принимает `MultiROI` (если `ROIS == True`).
+
+Внутри сессии объединяются три уровня настройки:
+1. **Предобработка всего изображения:** настройка цепочки фильтров/преобразований над `RefContext.bgr_img` с предпросмотром обработанного кадра.
+2. **Глобальные пороги валидации:** настройка допусков совпадения внешнего контура детали и контуров внутри ROI.
+3. **Индивидуальные правила для каждой ROI (если передан `MultiROI`):**
+   * Использует машину подсостояний (`GLOBAL` / `CONTOUR` / `OCR`) для каждой зоны из `MultiROI`.
+   * Вырезает патч зоны из **предобработанного** эталонного кадра, позволяет подобрать пороги бинаризации и зафиксировать либо эталонный контур (`CONTOUR`), либо ожидаемую строку (`OCR`) с помощью локальных кнопок `Confirm` / `Cancel`.
+   * Если `MultiROI` не задан (`ROIS == False`), раздел настройки правил ROI пропускается, и протокол валидирует только внешний контур детали.

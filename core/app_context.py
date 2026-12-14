@@ -156,7 +156,7 @@ class AppContext(QObject):
 
     @property
     def can_edit_val_protocol(self) -> bool:
-        return self.is_setup and not self.is_editing and self.REFC and self.ROIS
+        return self.is_setup and not self.is_editing and self.REFC
 
     @property
     def can_save_ref_context(self) -> bool:
@@ -178,7 +178,6 @@ class AppContext(QObject):
             self.is_setup
             and not self.is_editing
             and self.REFC
-            and self.ROIS
             and self.VPROT
             and bool(self._ref_context_path)
             and bool(self._multi_roi_path)
@@ -197,7 +196,7 @@ class AppContext(QObject):
                     f"Cannot switch to VALIDATION while editing {self._edit_target.name}. "
                     "Confirm or cancel editing first."
                 )
-            if not (self.REFC and self.ROIS and self.VPROT):
+            if not (self.REFC and self.VPROT):
                 raise StateConflictError(
                     "Cannot switch to VALIDATION: REFC, ROIS, and VPROT must all be loaded."
                 )
@@ -222,7 +221,7 @@ class AppContext(QObject):
                 )
             if target == EditTarget.MULTI_ROI and not self.REFC:
                 raise StateConflictError("Cannot edit MultiROI without loaded RefContext.")
-            if target == EditTarget.VAL_PROTOCOL and not (self.REFC and self.ROIS):
+            if target == EditTarget.VAL_PROTOCOL and not self.REFC:
                 raise StateConflictError("Cannot edit ValProtocol without RefContext and MultiROI.")
 
         self._set_edit_target_internal(target)
@@ -294,7 +293,7 @@ class AppContext(QObject):
         if not isinstance(val_protocol, ValProtocol):
             raise TypeError("Expected ValProtocol or None")
 
-        if not (self.REFC and self.ROIS):
+        if not self.REFC:
             raise StateConflictError(
                 "Cannot set ValProtocol without both RefContext and MultiROI."
             )
@@ -326,8 +325,8 @@ class AppContext(QObject):
     def load_protocol_bundle(
                         self,
                         ref_context: RefContext,
-                        multi_roi: MultiROI,
                         val_protocol: ValProtocol,
+                        multi_roi: MultiROI | None = None,
                         ref_context_path: str | None = None,
                         multi_roi_path: str | None = None,
                         val_protocol_path: str | None = None,

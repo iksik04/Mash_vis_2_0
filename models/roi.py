@@ -1,14 +1,8 @@
 from dataclasses import dataclass, field
-from enum import Enum
 import cv2
 import numpy as np
 import constants as c
 from core.geometry import rot_matrix_deg, rect_corners
-
-class ROIValMode(Enum):
-    NONE = "none"
-    CONTOUR = "contour"
-    OCR = "ocr"
 
 @dataclass
 class SingleROI:
@@ -20,20 +14,6 @@ class SingleROI:
     width: float
     height: float
     rotation_angle: float = 0.0
-
-    # validation mode
-    val_mode: ROIValMode = ROIValMode.NONE
-
-    # validation data
-    OCR_expected_str: str | None = None
-    main_contour: np.ndarray | None = None
-    # ...additional data possible
-
-    # validation params
-    ocr_bin_threshold: int | None = None
-    cont_bin_threshold: int | None = None
-    min_roi_contour_len: int | None = None
-    # ...additional params possible
 
     """
     World-space center of this ROI for a given reference center and rotation.
