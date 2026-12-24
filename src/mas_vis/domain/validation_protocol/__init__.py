@@ -1,8 +1,10 @@
 """Validation protocol domain models."""
 from mas_vis.domain.validation_protocol.check_rule import CheckRule
 from mas_vis.domain.validation_protocol.filter_instance import FilterInstance
+from mas_vis.domain.validation_protocol.validation_attempt import ValidationAttempt
 
 __all__ = [
     "FilterInstance",
-    "CheckRule"
+    "CheckRule",
+    "ValidationAttempt"
 ]
