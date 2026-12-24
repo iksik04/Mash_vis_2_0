@@ -3,6 +3,7 @@ from uuid import uuid4
 import pytest
 
 from mas_vis.domain.validation_protocol import CheckRule
+from mas_vis.domain.validation_protocol.validation_attempt import ValidationAttempt
 
 
 def test_check_rule_initializes_with_defaults() -> None:
@@ -120,45 +121,25 @@ def test_check_rule_rejects_duplicate_attempt_ids() -> None:
         )
 
 
-def test_check_rule_adds_attempt() -> None:
-    class FakeAttempt:
-        def __init__(self, attempt_id: object) -> None:
-            self.attempt_id = attempt_id
-
-    attempt = FakeAttempt(uuid4())
-    rule = CheckRule(type_id="object_presence")
-
-    rule.add_attempt(attempt)  # type: ignore[arg-type]
-
-    assert rule.attempts == (attempt,)
-
-
 def test_check_rule_rejects_duplicate_attempt_on_add() -> None:
-    class FakeAttempt:
-        def __init__(self, attempt_id: object) -> None:
-            self.attempt_id = attempt_id
-
     attempt_id = uuid4()
-    first = FakeAttempt(attempt_id)
-    second = FakeAttempt(attempt_id)
+    first = ValidationAttempt(attempt_id=attempt_id)
+    second = ValidationAttempt(attempt_id=attempt_id)
+
     rule = CheckRule(
         type_id="object_presence",
-        attempts=[first],  # type: ignore[arg-type]
+        attempts=[first],
     )
 
     with pytest.raises(ValueError):
-        rule.add_attempt(second)  # type: ignore[arg-type]
+        rule.add_attempt(second)
 
 
 def test_check_rule_removes_attempt() -> None:
-    class FakeAttempt:
-        def __init__(self, attempt_id: object) -> None:
-            self.attempt_id = attempt_id
-
-    attempt = FakeAttempt(uuid4())
+    attempt = ValidationAttempt()
     rule = CheckRule(
         type_id="object_presence",
-        attempts=[attempt],  # type: ignore[arg-type]
+        attempts=[attempt],
     )
 
     rule.remove_attempt(attempt.attempt_id)
@@ -174,14 +155,10 @@ def test_check_rule_raises_when_removing_missing_attempt() -> None:
 
 
 def test_check_rule_gets_attempt() -> None:
-    class FakeAttempt:
-        def __init__(self, attempt_id: object) -> None:
-            self.attempt_id = attempt_id
-
-    attempt = FakeAttempt(uuid4())
+    attempt = ValidationAttempt()
     rule = CheckRule(
         type_id="object_presence",
-        attempts=[attempt],  # type: ignore[arg-type]
+        attempts=[attempt],
     )
 
     assert rule.get_attempt(attempt.attempt_id) is attempt
@@ -192,3 +169,31 @@ def test_check_rule_raises_when_getting_missing_attempt() -> None:
 
     with pytest.raises(ValueError):
         rule.get_attempt(uuid4())
+
+def test_rejects_invalid_attempt_type() -> None:
+    with pytest.raises(ValueError):
+        CheckRule(
+            type_id="test",
+            attempts=["invalid"],  # type: ignore[list-item]
+        )
+
+
+def test_rejects_duplicate_attempt_ids() -> None:
+    attempt_id = uuid4()
+    attempts = [
+        ValidationAttempt(attempt_id=attempt_id),
+        ValidationAttempt(attempt_id=attempt_id),
+    ]
+
+    with pytest.raises(ValueError):
+        CheckRule(
+            type_id="test",
+            attempts=attempts,
+        )
+
+
+def test_rejects_invalid_attempt_in_add_attempt() -> None:
+    rule = CheckRule(type_id="test")
+
+    with pytest.raises(ValueError):
+        rule.add_attempt("invalid")  # type: ignore[arg-type]

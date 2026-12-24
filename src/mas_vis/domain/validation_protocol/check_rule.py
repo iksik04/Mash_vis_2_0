@@ -2,14 +2,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from mas_vis.domain.common import Identifier, new_id
-
-if TYPE_CHECKING:
-    from mas_vis.domain.validation_protocol.validation_attempt import (
-        ValidationAttempt,
-    )
+from mas_vis.domain.validation_protocol.validation_attempt import (
+    ValidationAttempt,
+)
 
 
 class CheckRule:
@@ -90,10 +88,13 @@ class CheckRule:
             raise ValueError("attempts must be a sequence of ValidationAttempt")
 
         result = list(attempts)
-        attempt_ids = [attempt.attempt_id for attempt in result]
 
+        if not all(isinstance(item, ValidationAttempt) for item in result):
+            raise ValueError("all items must be ValidationAttempt instances")
+
+        attempt_ids = [attempt.attempt_id for attempt in result]
         if len(attempt_ids) != len(set(attempt_ids)):
-            raise ValueError("attempt_id values must be unique within a rule")
+            raise ValueError("attempt IDs must be unique")
 
         return result
 
@@ -104,10 +105,13 @@ class CheckRule:
         self._parameters = self._copy_parameters(parameters)
 
     def add_attempt(self, attempt: ValidationAttempt) -> None:
-        if attempt.attempt_id in {
-            existing.attempt_id for existing in self._attempts
-        }:
-            raise ValueError("attempt_id must be unique within a rule")
+        if not isinstance(attempt, ValidationAttempt):
+            raise ValueError("attempt must be a ValidationAttempt")
+        if any(
+            item.attempt_id == attempt.attempt_id
+            for item in self._attempts
+        ):
+            raise ValueError("attempt already exists")
         self._attempts.append(attempt)
 
     def remove_attempt(self, attempt_id: Identifier) -> None:
@@ -122,3 +126,15 @@ class CheckRule:
             if attempt.attempt_id == attempt_id:
                 return attempt
         raise ValueError(f"ValidationAttempt {attempt_id} not found")
+
+    @staticmethod
+    def _copy_attempts(
+        attempts: Sequence[ValidationAttempt] | None,
+    ) -> list[ValidationAttempt]:
+        if attempts is None:
+            return []
+        if not isinstance(attempts, (list, tuple)):
+            raise ValueError("attempts must be a list or tuple")
+        if not all(isinstance(item, ValidationAttempt) for item in attempts):
+            raise ValueError("all items must be ValidationAttempt instances")
+        return list(attempts)

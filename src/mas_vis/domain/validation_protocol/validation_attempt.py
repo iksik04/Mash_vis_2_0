@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from mas_vis.domain.common import Identifier, new_id
-
-if TYPE_CHECKING:
-    from mas_vis.domain.validation_protocol.additional_filter import AdditionalFilter
-    from mas_vis.domain.validation_protocol.filter_override import FilterOverride
+from mas_vis.domain.validation_protocol.additional_filter import AdditionalFilter
+from mas_vis.domain.validation_protocol.filter_override import FilterOverride
 
 
 class ValidationAttempt:
@@ -72,6 +70,8 @@ class ValidationAttempt:
             return []
         if not isinstance(filter_overrides, list):
             raise ValueError("filter_overrides must be a list")
+        if not all(isinstance(item, FilterOverride) for item in filter_overrides):
+            raise ValueError("all items must be FilterOverride instances")
         return list(filter_overrides)
 
     @staticmethod
@@ -82,6 +82,8 @@ class ValidationAttempt:
             return []
         if not isinstance(additional_filters, list):
             raise ValueError("additional_filters must be a list")
+        if not all(isinstance(item, AdditionalFilter) for item in additional_filters):
+            raise ValueError("all items must be AdditionalFilter instances")
         return list(additional_filters)
 
     def _validate_unique_filter_overrides(self) -> None:
@@ -105,6 +107,8 @@ class ValidationAttempt:
         self._check_parameter_overrides = self._copy_parameters(parameters)
 
     def add_filter_override(self, filter_override: FilterOverride) -> None:
+        if not isinstance(filter_override, FilterOverride):
+            raise ValueError("filter_override must be a FilterOverride")
         if any(
             item.filter_instance_id == filter_override.filter_instance_id
             for item in self._filter_overrides
@@ -129,6 +133,9 @@ class ValidationAttempt:
         raise KeyError(filter_instance_id)
 
     def add_additional_filter(self, additional_filter: AdditionalFilter) -> None:
+        if not isinstance(additional_filter, AdditionalFilter):
+            raise ValueError("additional_filter must be an AdditionalFilter")
+
         instance_id = additional_filter.filter_instance.instance_id
         if any(
             item.filter_instance.instance_id == instance_id

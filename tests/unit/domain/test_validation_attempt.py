@@ -2,6 +2,9 @@ from uuid import uuid4
 
 import pytest
 
+from mas_vis.domain.validation_protocol.additional_filter import AdditionalFilter
+from mas_vis.domain.validation_protocol.filter_instance import FilterInstance
+from mas_vis.domain.validation_protocol.filter_override import FilterOverride
 from mas_vis.domain.validation_protocol.validation_attempt import ValidationAttempt
 
 
@@ -86,3 +89,83 @@ def test_rejects_non_list_filter_overrides() -> None:
 def test_rejects_non_list_additional_filters() -> None:
     with pytest.raises(ValueError):
         ValidationAttempt(additional_filters=())  # type: ignore[arg-type]
+
+def test_accepts_valid_filter_override() -> None:
+    override = FilterOverride(filter_instance_id=uuid4())
+
+    attempt = ValidationAttempt(filter_overrides=[override])
+
+    assert attempt.filter_overrides == (override,)
+
+
+def test_rejects_invalid_filter_override_type() -> None:
+    with pytest.raises(ValueError):
+        ValidationAttempt(
+            filter_overrides=["invalid"],  # type: ignore[list-item]
+        )
+
+
+def test_rejects_duplicate_filter_overrides() -> None:
+    filter_id = uuid4()
+    overrides = [
+        FilterOverride(filter_instance_id=filter_id),
+        FilterOverride(filter_instance_id=filter_id),
+    ]
+
+    with pytest.raises(ValueError):
+        ValidationAttempt(filter_overrides=overrides)
+
+
+def test_accepts_valid_additional_filter() -> None:
+    additional_filter = AdditionalFilter(
+        filter_instance=FilterInstance(type_id="blur"),
+        insert_position=0,
+    )
+
+    attempt = ValidationAttempt(additional_filters=[additional_filter])
+
+    assert attempt.additional_filters == (additional_filter,)
+
+
+def test_rejects_invalid_additional_filter_type() -> None:
+    with pytest.raises(ValueError):
+        ValidationAttempt(
+            additional_filters=["invalid"],  # type: ignore[list-item]
+        )
+
+
+def test_rejects_duplicate_additional_filters() -> None:
+    filter_instance = FilterInstance(type_id="blur")
+    additional_filters = [
+        AdditionalFilter(filter_instance, 0),
+        AdditionalFilter(filter_instance, 1),
+    ]
+
+    with pytest.raises(ValueError):
+        ValidationAttempt(additional_filters=additional_filters)
+
+
+def test_can_add_and_remove_filter_override() -> None:
+    attempt = ValidationAttempt()
+    override = FilterOverride(filter_instance_id=uuid4())
+
+    attempt.add_filter_override(override)
+    assert attempt.get_filter_override(override.filter_instance_id) is override
+
+    attempt.remove_filter_override(override.filter_instance_id)
+    assert attempt.filter_overrides == ()
+
+
+def test_can_add_and_remove_additional_filter() -> None:
+    attempt = ValidationAttempt()
+    additional_filter = AdditionalFilter(
+        FilterInstance(type_id="blur"),
+        0,
+    )
+    instance_id = additional_filter.filter_instance.instance_id
+
+    attempt.add_additional_filter(additional_filter)
+    assert attempt.get_additional_filter(instance_id) is additional_filter
+
+    attempt.remove_additional_filter(instance_id)
+    assert attempt.additional_filters == ()
