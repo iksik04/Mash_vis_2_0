@@ -1,6 +1,10 @@
 
 """Inspection run and result domain models."""
 from mas_vis.domain.inspection_run.attempt_error import AttemptError
+from mas_vis.domain.inspection_run.attempt_result import (
+    AttemptResult,
+    AttemptResultStatus,
+)
 from mas_vis.domain.inspection_run.captured_image import CapturedImage
 from mas_vis.domain.inspection_run.inspection_run import (
     InspectionRun,
@@ -13,5 +17,7 @@ __all__ = [
     "InspectionRun",
     "InspectionRunStatus",
     "CapturedImage",
-    "ProcessedImage"
+    "ProcessedImage",
+    "AttemptResult",
+    "AttemptResultStatus"
 ]
