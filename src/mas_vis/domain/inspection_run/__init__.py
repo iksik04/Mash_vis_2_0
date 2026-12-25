@@ -10,6 +10,10 @@ from mas_vis.domain.inspection_run.inspection_run import (
     InspectionRun,
     InspectionRunStatus,
 )
+from mas_vis.domain.inspection_run.operator_decision import (
+    OperatorDecision,
+    OperatorDecisionStatus,
+)
 from mas_vis.domain.inspection_run.processed_image import ProcessedImage
 from mas_vis.domain.inspection_run.rule_result import (
     RuleResult,
@@ -31,5 +35,7 @@ __all__ = [
     "RuleResult",
     "RuleResultStatus",
     "ValidationResult",
-    "ValidationResultStatus"
+    "ValidationResultStatus",
+    "OperatorDecision",
+    "OperatorDecisionStatus"
 ]
