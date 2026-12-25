@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 
-from mas_vis.domain.inspection_run import InspectionRun, InspectionRunStatus
+from mas_vis.domain.inspection_run import CapturedImage, InspectionRun, InspectionRunStatus
 
 
 def test_inspection_run_creation() -> None:
@@ -160,3 +160,42 @@ def test_error_fields_are_empty_while_running() -> None:
     assert run.status == InspectionRunStatus.RUNNING
     assert run.error_code is None
     assert run.error_description is None
+
+def test_set_captured_image() -> None:
+    run = InspectionRun(inspection_config_version_id=uuid4())
+    image = CapturedImage(
+        width=640,
+        height=480,
+        channels=3,
+        dtype="uint8",
+        image_checksum="checksum",
+        image_path="captured.npy",
+    )
+
+    run.set_captured_image(image)
+
+    assert run.captured_image is image
+
+
+def test_set_captured_image_only_once() -> None:
+    run = InspectionRun(inspection_config_version_id=uuid4())
+    image = CapturedImage(
+        width=640,
+        height=480,
+        channels=3,
+        dtype="uint8",
+        image_checksum="checksum",
+        image_path="captured.npy",
+    )
+
+    run.set_captured_image(image)
+
+    with pytest.raises(ValueError):
+        run.set_captured_image(image)
+
+
+def test_set_captured_image_rejects_invalid_type() -> None:
+    run = InspectionRun(inspection_config_version_id=uuid4())
+
+    with pytest.raises(ValueError):
+        run.set_captured_image(object())  # type: ignore[arg-type]

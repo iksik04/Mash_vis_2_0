@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from mas_vis.domain.common import Identifier, as_utc, new_id, utc_now
+from mas_vis.domain.inspection_run.captured_image import CapturedImage
 
 if TYPE_CHECKING:
     pass
@@ -47,7 +48,7 @@ class InspectionRun:
         self._id = id if id is not None else new_id()
         self._inspection_config_version_id = inspection_config_version_id
         self._status = InspectionRunStatus.RUNNING
-        self._captured_image: object | None = None
+        self._captured_image: CapturedImage | None = None
         self._validation_result: object | None = None
         self._operator_decision: object | None = None
         self._error_code: str | None = None
@@ -68,7 +69,7 @@ class InspectionRun:
         return self._status
 
     @property
-    def captured_image(self) -> object | None:
+    def captured_image(self) -> CapturedImage | None:
         return self._captured_image
 
     @property
@@ -95,10 +96,13 @@ class InspectionRun:
     def completed_at(self) -> datetime | None:
         return self._completed_at
 
-    def set_captured_image(self, captured_image: object) -> None:
+    def set_captured_image(self, captured_image: CapturedImage) -> None:
         """Attach the image captured for this run."""
 
         self._ensure_running()
+
+        if not isinstance(captured_image, CapturedImage):
+            raise ValueError("captured_image must be a CapturedImage instance.")
 
         if self._captured_image is not None:
             raise ValueError("Captured image has already been set.")
