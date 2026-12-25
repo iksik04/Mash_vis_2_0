@@ -6,17 +6,20 @@ from uuid import uuid4
 
 import pytest
 
-from mas_vis.domain.inspection_run import CapturedImage, InspectionRun, InspectionRunStatus
 from mas_vis.domain.inspection_run import (
-    OperatorDecision,
-    OperatorDecisionStatus,
-    ValidationResult,
-    ValidationResultStatus,
     AttemptResult,
     AttemptResultStatus,
+    CapturedImage,
+    InspectionRun,
+    InspectionRunStatus,
+    OperatorDecision,
+    OperatorDecisionStatus,
     RuleResult,
     RuleResultStatus,
+    ValidationResult,
+    ValidationResultStatus,
 )
+
 
 def test_inspection_run_creation() -> None:
     version_id = uuid4()
