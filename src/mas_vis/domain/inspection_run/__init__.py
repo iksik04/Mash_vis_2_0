@@ -6,10 +6,12 @@ from mas_vis.domain.inspection_run.inspection_run import (
     InspectionRun,
     InspectionRunStatus,
 )
+from mas_vis.domain.inspection_run.processed_image import ProcessedImage
 
 __all__ = [
     "AttemptError",
     "InspectionRun",
     "InspectionRunStatus",
-    "CapturedImage"
+    "CapturedImage",
+    "ProcessedImage"
 ]
