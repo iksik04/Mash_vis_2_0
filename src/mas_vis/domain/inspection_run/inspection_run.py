@@ -5,13 +5,12 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from uuid import UUID
 
 from mas_vis.domain.common import Identifier, as_utc, new_id, utc_now
 from mas_vis.domain.inspection_run.captured_image import CapturedImage
-
-if TYPE_CHECKING:
-    pass
+from mas_vis.domain.inspection_run.operator_decision import OperatorDecision
+from mas_vis.domain.inspection_run.validation_result import ValidationResult
 
 
 class InspectionRunStatus(StrEnum):
@@ -45,12 +44,23 @@ class InspectionRun:
         id: Identifier | None = None,
         started_at: datetime | None = None,
     ) -> None:
+        if not isinstance(inspection_config_version_id, UUID):
+            raise ValueError(
+                "inspection_config_version_id must be a UUID."
+            )
+
+        if id is not None and not isinstance(id, UUID):
+            raise ValueError("id must be a UUID.")
+
+        if started_at is not None and not isinstance(started_at, datetime):
+            raise ValueError("started_at must be a datetime.")
+
         self._id = id if id is not None else new_id()
         self._inspection_config_version_id = inspection_config_version_id
         self._status = InspectionRunStatus.RUNNING
         self._captured_image: CapturedImage | None = None
-        self._validation_result: object | None = None
-        self._operator_decision: object | None = None
+        self._validation_result: ValidationResult | None = None
+        self._operator_decision: OperatorDecision | None = None
         self._error_code: str | None = None
         self._error_description: str | None = None
         self._started_at = as_utc(started_at) if started_at is not None else utc_now()
@@ -73,11 +83,11 @@ class InspectionRun:
         return self._captured_image
 
     @property
-    def validation_result(self) -> object | None:
+    def validation_result(self) -> ValidationResult | None:
         return self._validation_result
 
     @property
-    def operator_decision(self) -> object | None:
+    def operator_decision(self) -> OperatorDecision | None:
         return self._operator_decision
 
     @property
@@ -111,7 +121,7 @@ class InspectionRun:
 
     def complete(
         self,
-        validation_result: object,
+        validation_result: ValidationResult,
         *,
         completed_at: datetime | None = None,
     ) -> None:
@@ -119,8 +129,16 @@ class InspectionRun:
 
         self._ensure_running()
 
+        if not isinstance(validation_result, ValidationResult):
+            raise ValueError(
+                "validation_result must be a ValidationResult instance."
+            )
+
         if self._captured_image is None:
             raise ValueError("Cannot complete a run without a captured image.")
+
+        if completed_at is not None and not isinstance(completed_at, datetime):
+            raise ValueError("completed_at must be a datetime.")
 
         timestamp = as_utc(completed_at) if completed_at is not None else utc_now()
         if timestamp < self._started_at:
@@ -131,6 +149,22 @@ class InspectionRun:
         self._completed_at = timestamp
         self._error_code = None
         self._error_description = None
+
+    def set_operator_decision(self, decision: OperatorDecision) -> None:
+        """Set the operator decision once after successful completion."""
+
+        if self._status is not InspectionRunStatus.COMPLETED:
+            raise ValueError(
+                "Operator decision can only be set for a completed run."
+            )
+
+        if not isinstance(decision, OperatorDecision):
+            raise ValueError("decision must be an OperatorDecision instance.")
+
+        if self._operator_decision is not None:
+            raise ValueError("Operator decision has already been set.")
+
+        self._operator_decision = decision
 
     def fail(
         self,
@@ -152,12 +186,16 @@ class InspectionRun:
         ):
             raise ValueError("error_description must be a non-empty string.")
 
+        if completed_at is not None and not isinstance(completed_at, datetime):
+            raise ValueError("completed_at must be a datetime.")
+
         timestamp = as_utc(completed_at) if completed_at is not None else utc_now()
         if timestamp < self._started_at:
             raise ValueError("completed_at cannot be earlier than started_at.")
 
         self._status = InspectionRunStatus.FAILED
         self._validation_result = None
+        self._operator_decision = None
         self._error_code = error_code.strip()
         self._error_description = error_description.strip()
         self._completed_at = timestamp

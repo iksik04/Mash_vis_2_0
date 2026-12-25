@@ -34,9 +34,16 @@ class AttemptResult:
         processed_image: ProcessedImage | None = None,
         error: AttemptError | None = None,
     ) -> None:
+        
         self._validate_status(status)
         self._validate_applied_parameters(applied_parameters)
         self._validate_consistency(status=status, error=error)
+        if processed_image is not None and not isinstance(
+            processed_image, ProcessedImage
+        ):
+            raise ValueError(
+                "processed_image must be a ProcessedImage instance or None."
+            )
 
         self._status = status
         self._applied_parameters = deepcopy(applied_parameters)

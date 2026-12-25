@@ -1,8 +1,10 @@
 
 """Operator decision domain model."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 from enum import StrEnum
+
+from mas_vis.domain.common import as_utc
 
 
 class OperatorDecisionStatus(StrEnum):
@@ -26,10 +28,11 @@ class OperatorDecision:
         if not isinstance(decision, OperatorDecisionStatus):
             raise ValueError("decision must be an OperatorDecisionStatus.")
 
-        self._validate_datetime(decided_at)
+        if not isinstance(decided_at, datetime):
+            raise ValueError("decided_at must be a datetime.")
 
         self._decision = decision
-        self._decided_at = decided_at.astimezone(UTC)
+        self._decided_at = as_utc(decided_at)
 
     @property
     def decision(self) -> OperatorDecisionStatus:
@@ -38,11 +41,3 @@ class OperatorDecision:
     @property
     def decided_at(self) -> datetime:
         return self._decided_at
-
-    @staticmethod
-    def _validate_datetime(value: datetime) -> None:
-        if not isinstance(value, datetime):
-            raise ValueError("decided_at must be a datetime.")
-
-        if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("decided_at must be timezone-aware.")
