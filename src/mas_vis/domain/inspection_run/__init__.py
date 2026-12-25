@@ -11,6 +11,10 @@ from mas_vis.domain.inspection_run.inspection_run import (
     InspectionRunStatus,
 )
 from mas_vis.domain.inspection_run.processed_image import ProcessedImage
+from mas_vis.domain.inspection_run.rule_result import (
+    RuleResult,
+    RuleResultStatus,
+)
 
 __all__ = [
     "AttemptError",
@@ -19,5 +23,7 @@ __all__ = [
     "CapturedImage",
     "ProcessedImage",
     "AttemptResult",
-    "AttemptResultStatus"
+    "AttemptResultStatus",
+    "RuleResult",
+    "RuleResultStatus"
 ]
