@@ -1,1 +1,12 @@
+
 """Inspection run and result domain models."""
+
+from mas_vis.domain.inspection_run.inspection_run import (
+    InspectionRun,
+    InspectionRunStatus,
+)
+
+__all__ = [
+    "InspectionRun",
+    "InspectionRunStatus",
+]
