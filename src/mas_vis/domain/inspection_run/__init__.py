@@ -15,6 +15,10 @@ from mas_vis.domain.inspection_run.rule_result import (
     RuleResult,
     RuleResultStatus,
 )
+from mas_vis.domain.inspection_run.validation_result import (
+    ValidationResult,
+    ValidationResultStatus,
+)
 
 __all__ = [
     "AttemptError",
@@ -25,5 +29,7 @@ __all__ = [
     "AttemptResult",
     "AttemptResultStatus",
     "RuleResult",
-    "RuleResultStatus"
+    "RuleResultStatus",
+    "ValidationResult",
+    "ValidationResultStatus"
 ]
